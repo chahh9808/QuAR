@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
-# AQR baseline (Adaptive Quantile Recalibration, Mehrbod et al., WACV 2026) vs QuAR.
-# W6A6 PTQ4ViT, ImageNet-C 15-corruption level-5 5k seed0 episodic, SAME harness /
-# checkpoint / eval subset as run_sens_extra_w6a6.sh (QuAR).  Cells:
-#   aqr_bs64  / aqr_bs128 : AQR quantile recalibration (parity scope block8_9_10_11_all)
-#   na_bs64   / na_bs128  : No-Adapt (quantized, no correction) reference
-# QuAR reference (full method, QAC+CLS): bs64 = 54.07, bs128 = 53.79.
+# NOT the Table 23 setup. Table 23 is scripts/run_aqr_table23.sh (AQR's paper-default
+# after-LayerNorm placement, blocks 6-11, standard tails, batch 1/64/128/512 x 3 seeds).
+#
+# This is a placement variant that applies AQR at QuAR's own sites (pre-quantizer inputs
+# of blocks 8-11, linear_prehook). AQR does poorly there, below No Adapt: with source
+# percentiles built using --tail_calib standard, 38.13 at batch 64 and 40.82 at batch 128
+# (No Adapt 47.69), seed 0. Appendix J covers it in one line: varying AQR's placement and
+# scope never lifts it above QuAR.
+#
+# Build the matching percentiles with --tail_calib standard. The builder's default
+# (avg_sample) on the source with raw target tails is asymmetric and collapses this
+# variant to about 8% top-1.
+#
+# W6A6 PTQ4ViT, ImageNet-C 15-corruption level-5 5k seed0, same harness and checkpoint as
+# QuAR. Cells: aqr_bs64 / aqr_bs128 (this variant), na_bs64 / na_bs128 (No Adapt).
 set -uo pipefail
 PY="${PY:-python3}"; QUAR="${QUAR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 DATA="${DATA:?set DATA to the ImageNet root}"; DATA_C="${DATA_C:?set DATA_C to the ImageNet-C root}"
 IDS=$QUAR/robustbench/data/imagenet_test_image_ids.txt; CMAP=$QUAR/robustbench/data/imagenet_class_to_id_map.json
 PTQ=$QUAR/checkpoints/ptq4vit_w6a6_vitb.pt
-AQR_STATS=${AQR_STATS:-$QUAR/stats/aqr_stats_w6a6_block8_9_10_11_all_seed0.pt}
+AQR_STATS=${AQR_STATS:-$QUAR/stats/aqr_stats_w6a6_block8_9_10_11_all_standard_seed0.pt}
 W6A6="--quant --quant_w_bit 6 --quant_a_bit 6 --ptq_checkpoint $PTQ"
 OUT=$QUAR/runs/aqr_baseline/eval_$(date +%Y%m%d_%H%M%S); mkdir -p "$OUT"; echo "$OUT">"$QUAR/runs/aqr_baseline/last_eval_dir.txt"
 log(){ echo "[$(date '+%H:%M:%S')] $*"; }
@@ -35,4 +44,4 @@ for tag in aqr_bs64 aqr_bs128 na_bs64 na_bs128; do
   m=$(grep -oE "Top-1 Accuracy: [0-9.]+" "$OUT/$tag.log" | grep -oE "[0-9.]+$" | awk '{s+=$1;n++} END{if(n>0)printf "%.4f (n=%d)",s/n,n; else print "NA"}')
   log "$tag = $m"
 done
-log "ALL DONE: $OUT   (QuAR ref: bs64=54.07, bs128=53.79)"
+log "ALL DONE: $OUT   (expected: aqr 38.13 / 40.82, na 47.69 / 47.69)"

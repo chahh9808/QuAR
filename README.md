@@ -151,7 +151,8 @@ checkpoints/     quantized models (rebuilt or fetched; artifacts/MANIFEST.tsv)
 T3A, FOA, ZOA, FOZO and NEO (backprop-free) and TENT, EATA, SAR and SPA (backprop-based) run from
 their official code and hyperparameters, with a straight-through estimator where a method needs
 gradients through the frozen quantized graph (`tta_library/`). AQR has no public code and is
-re-implemented from its paper (`tta_library/aqr.py`).
+re-implemented from its paper (`tta_library/aqr.py`); `scripts/run_aqr_table23.sh` reproduces
+Table 23 with the shipped source percentiles.
 
 This repository is built on the FOZO codebase (MIT), whose copyright notice is kept in `LICENSE`.
 Third-party code carried here, each with its licence alongside:

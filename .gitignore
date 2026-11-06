@@ -156,6 +156,7 @@ weights/
 !stats/cls_stats_*.pt
 !stats/resnet50gn_mqbench_w6a6_srcstats.pt
 !stats/resnet50_mqbench_w6a6_srcstats.pt
+!stats/aqr_stats_w6a6_ln_block6_to_11_all_standard_seed0.pt
 # except the unreported 32-image variant
 stats/*_src32_*.pt
 *.ckpt
